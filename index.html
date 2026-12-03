@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="tr" data-tema="acik">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Satrançta Hile Tespiti · Proje Arayüzü</title>
+<meta name="description" content="Lichess açık verisiyle çevrim içi satrançta hile tespiti: sonuçlar, adalet analizi ve kendi oyununu inceleme aracı.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700&family=Merriweather:wght@700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/stil.css?v=5">
+<script>
+  // Temayı sayfa çizilmeden uygula (yanıp sönmeyi önler)
+  try { var t = localStorage.getItem("hile-tema"); if (t === "koyu" || t === "acik") document.documentElement.setAttribute("data-tema", t); } catch (e) {}
+</script>
+</head>
+<body>
+<header class="ust">
+  <button class="dugme kucuk menu-dugme" id="menuDugme" aria-label="Menüyü aç" aria-expanded="false">☰</button>
+  <a class="logo" href="#genel" aria-label="Ana sayfa">
+    <span class="logo-isaret" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span>
+    <span class="logo-yazi"><b>Çevrim İçi Satrançta Hile Tespiti</b><small>Büyük Veri ve Açık Veri Analitiği · Lichess 2017-05</small></span>
+  </a>
+  <span class="ust-bosluk"></span>
+  <div class="ust-dugmeler">
+    <div class="tema-secici" role="group" aria-label="Tema">
+      <button type="button" data-tema-sec="acik" aria-pressed="true" title="B · Akademik açık">Açık</button>
+      <button type="button" data-tema-sec="koyu" aria-pressed="false" title="A · Koyu satranç">Koyu</button>
+    </div>
+  </div>
+</header>
+
+<div class="duzen">
+<nav class="kenar" id="kenar" aria-label="Bölümler">
+  <div class="kenar-baslik">Proje</div>
+  <a href="#genel" data-bolum="genel"><span class="no">1</span>Genel bakış</a>
+  <a href="#veri" data-bolum="veri"><span class="no">2</span>Veri ve büyük veri hattı</a>
+  <a href="#kesif" data-bolum="kesif"><span class="no">3</span>Keşifsel analiz</a>
+  <a href="#model" data-bolum="model"><span class="no">4</span>Anomali modeli (MLlib)</a>
+  <a href="#deney" data-bolum="deney"><span class="no">5</span>Hile deneyi laboratuvarı</a>
+  <a href="#derin" data-bolum="derin"><span class="no">6</span>Derin öğrenme</a>
+  <a href="#turkiye" data-bolum="turkiye"><span class="no">7</span>Türkiye ve gerçek doğrulama</a>
+  <div class="kenar-baslik">Araç</div>
+  <a href="#incele" data-bolum="incele" class="one-cikan"><span class="no">8</span>Oyun ve oyuncu incele</a>
+  <div class="kenar-baslik">Belgeler</div>
+  <a href="#yontem" data-bolum="yontem"><span class="no">9</span>Yöntem, etik, sınırlılıklar</a>
+  <a href="#sozluk" data-bolum="sozluk"><span class="no">10</span>Sözlük</a>
+  <div class="kenar-not">Bu arayüz hiçbir oyuncu hakkında <b>hüküm vermez</b>. Gösterilen skorlar istatistiksel sinyallerdir, hile kanıtı değildir.</div>
+</nav>
+
+<main id="icerik" tabindex="-1">
+
+<!-- ============================================================ 1. GENEL BAKIŞ -->
+<section class="bolum" id="genel" aria-labelledby="genel-baslik">
+  <div class="hero">
+    <div class="hero-ana">
+      <div class="ust-etiket" style="color:var(--isaret);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">Proje özeti</div>
+      <h1 id="genel-baslik">Hızlı oynamak hile mi, ustalık mı?</h1>
+      <p class="soru">Çevrim içi satrançta motor yardımı, hamle hatası ve hamle süresi dağılımına bakarak istatistiksel olarak yakalanabilir mi? Bu yöntem hızlı oyunlarda ve düşük reytinglerde <b>adil</b> mi?</p>
+      <div class="dugme-grup" style="margin-top:16px">
+        <a class="dugme ana" href="#incele">Kendi oyununu incele</a>
+        <a class="dugme" href="#deney">Hile deneyini gör</a>
+        <a class="dugme" href="#yontem">Etik ilkeler</a>
+      </div>
+    </div>
+    <div class="hero-cevap">
+      <div class="ust-etiket">Kısa cevap</div>
+      <p>Hızlı oynamak hileyi değil, iyi oynamayı gösterir. Oyuncuyu kendi seviyesindekilerle ve pozisyonun zorluğuyla kıyaslayan bir model, sahte hilecileri iyi ayırır ve hiçbir gruba orantısız yanlış alarm vermez. Ama tek başına suçlama aracı olamaz.</p>
+    </div>
+  </div>
+
+  <div class="izgara izgara-4" id="genelOlcu"></div>
+
+  <h2 style="margin-top:26px">Beş temel bulgu</h2>
+  <div class="izgara izgara-2" id="genelBulgu"></div>
+
+  <h2 style="margin-top:26px">Proje nasıl ilerledi?</h2>
+  <p style="color:var(--metin-2)">Altı Colab notebook'u sırayla çalışır, her biri bir öncekinin çıktısını kullanır. Bir adıma tıklayarak o bölüme geç.</p>
+  <div class="hat" id="genelHat"></div>
+
+  <div class="not-kutu etik" style="margin-top:22px"><span class="simge">!</span><div><b>Masumiyet karinesi.</b> Projede oyuncu adları hiçbir yerde saklanmadı, hiçbir "hileci listesi" üretilmedi ve tüm sonuçlar toplu olarak verildi. Oyun inceleme aracı da yalnızca hesaplar, hüküm vermez.</div></div>
+</section>
+
+<!-- ============================================================ 2. VERİ -->
+<section class="bolum" id="veri" aria-labelledby="veri-baslik">
+  <div class="bolum-bas"><div><div class="ust-etiket">Notebook 01</div><h2 id="veri-baslik">Veri ve büyük veri hattı</h2>
+  <p class="giris">Lichess'in aylık oyun dosyası onlarca GB'lık sıkıştırılmış bir metin dosyasıdır. Dosya açılmadan, satır satır okunarak ayrıştırıldı ve analiz edilebilir tablolara (Parquet) dönüştürüldü.</p></div></div>
+
+  <div class="kart">
+    <h3>Akış</h3>
+    <div class="akis">
+      <div class="kutu"><b>1 · Kısmi indirme</b>2017-05 dosyasının ilk 400 MB'ı (HTTP Range)</div><span class="ok">→</span>
+      <div class="kutu"><b>2 · Akış ayrıştırma</b>zstd açılmadan satır satır okunur, bellek sabit kalır</div><span class="ok">→</span>
+      <div class="kutu"><b>3 · Süzme</b>Yalnız motor değerlendirmesi ve saat bilgisi olan oyunlar</div><span class="ok">→</span>
+      <div class="kutu"><b>4 · Anonimleştirme</b>Adlar gizli tuzlu HMAC-SHA256 ile geri döndürülemez kodlara</div><span class="ok">→</span>
+      <div class="kutu"><b>5 · Parquet</b>Oyun ve hamle tabloları, Spark ile doğrulama</div>
+    </div>
+    <details class="aciklama"><summary>Kod: akış halinde ayrıştırma ve harcanan süre</summary>
+<pre class="kod"><code>def gercek_satirlar():
+    dctx = zstandard.ZstdDecompressor()
+    with open(HAM_DOSYA, "rb") as f, dctx.stream_reader(f, read_size=1 &lt;&lt; 22) as r:
+        yield from io.TextIOWrapper(r, encoding="utf-8", errors="replace")
+
+# harcanan süre = önceki kalan süre (aynı oyuncu) + artış − şimdiki kalan süre
+if ply &gt; 2:
+    harcanan = max(onceki[renk] + artis - kalan, 0.0)</code></pre></details>
+    <details class="aciklama"><summary>Kod: anonimleştirme</summary>
+<pre class="kod"><code>@lru_cache(maxsize=2_000_000)
+def anonim(ad):
+    """Oyuncu adı -&gt; 12 karakterlik geri döndürülemez kimlik."""
+    return hmac.new(TUZ, ad.encode("utf-8"), hashlib.sha256).hexdigest()[:12]</code></pre></details>
+  </div>
+
+  <div class="izgara izgara-4" id="veriOlcu"></div>
+
+  <div class="izgara izgara-2">
+    <div class="kart"><h3>Neden 2017-05?</h3>
+      <p style="color:var(--metin-2)">İlk seçilen 2017-01'de 300.000 oyundan <b>hiçbiri</b> tutulamadı: saat bilgisi yoktu. Her ayın ilk 25 MB'ı tarandı. Saat bilgisi 2017-03 ile 2017-05 arasında başlıyor.</p>
+      <div class="tablo-kap"><table class="tablo"><thead><tr><th>Ay</th><th class="sayi">Oyun</th><th class="sayi">Eval var</th><th class="sayi">Saat var</th></tr></thead>
+      <tbody><tr><td>2017-03</td><td class="sayi">142.616</td><td class="sayi">15.120</td><td class="sayi"><b>0</b></td></tr>
+      <tr><td>2017-05</td><td class="sayi">81.733</td><td class="sayi">6.675</td><td class="sayi">81.491</td></tr>
+      <tr><td>2017-07</td><td class="sayi">82.338</td><td class="sayi">6.611</td><td class="sayi">82.113</td></tr></tbody></table></div>
+    </div>
+    <div class="kart"><h3>Tutulan oyunların hız dağılımı</h3><div class="grafik-kutu kisa"><canvas id="gHizDagilim" aria-label="Hız türüne göre oyun sayısı"></canvas></div>
+      <p class="grafik-not">Analizli oyunların %36'sı Classical; Lichess genelinde bu oran çok daha düşük. Analiz isteyen oyuncular farklı bir kitle olabilir (seçim yanlılığı).</p></div>
+  </div>
+
+  <div class="kart"><h3>Hamle başına harcanan süre</h3>
+    <div class="grafik-kutu kisa"><canvas id="gSureYuzdelik" aria-label="Hız türüne göre hamle süresi yüzdelikleri"></canvas></div>
+    <p class="grafik-not">Yüzdelikler saniye cinsinden. Bullet'ta hamlelerin yarısı 1 saniyede, Classical'da 7 saniyede oynanıyor; bu yüzden her ölçüt hız türüne göre ayrı değerlendirilir.</p></div>
+
+  <div class="izgara izgara-2">
+    <div class="kart"><h3>HyperLogLog: farklı oyuncu sayısı</h3>
+      <p style="color:var(--metin-2)">HLL, bir kümedeki farklı eleman sayısını çok küçük sabit bellekle yaklaşık sayar. Spark'ın <code>approx_count_distinct</code> fonksiyonu tam sayımla kıyaslandı.</p>
+      <div class="tablo-kap" id="tHll"></div></div>
+    <div class="kart"><h3>Count-Min Sketch: en popüler açılışlar</h3>
+      <p style="color:var(--metin-2)">5 × 5.437 sayaçlık (212 KB) tablo, 2.206 farklı açılışlı akışta ilk 15 açılışı <b>sıfır hatayla</b> verdi (hata sınırı ε·N ≈ 57).</p>
+      <div class="grafik-kutu"><canvas id="gAcilis" aria-label="En popüler 15 açılış"></canvas></div></div>
+  </div>
+</section>
+
+<!-- ============================================================ 3. KEŞİF -->
+<section class="bolum" id="kesif" aria-labelledby="kesif-baslik">
+  <div class="bolum-bas"><div><div class="ust-etiket">Notebook 02</div><h2 id="kesif-baslik">Keşifsel analiz: hız, hata ve reyting</h2>
+  <p class="giris">Her hamle için iki sayı çıkarıldı: <b>kayıp</b> (motor değerlendirmesindeki düşüş, centipawn) ve <b>harcanan süre</b>. 5.151.073 hamle reyting kovası ve hız türüne göre karşılaştırıldı.</p></div></div>
+
+  <div class="kart">
+    <div class="kart-bas"><h3>Reyting kovasına göre ölçüt</h3>
+      <div class="kontroller" style="margin:0">
+        <label class="kontrol"><span>Ölçüt</span><select id="kesifOlcut">
+          <option value="hizli_oran">Hızlı hamle oranı (≤ 2 sn)</option>
+          <option value="kayip_ort">Ortalama kayıp (cp)</option>
+          <option value="sure_med">Medyan hamle süresi (sn)</option>
+          <option value="iyi_oran">İyi hamle oranı (kayıp ≤ 5 cp)</option>
+          <option value="kor_sure_kayip">Süre–kayıp korelasyonu</option>
+        </select></label>
+        <div class="kontrol"><span>Hız türü</span><div class="dugme-grup" id="kesifHiz"></div></div>
+      </div></div>
+    <div class="grafik-kutu"><canvas id="gKesif" aria-label="Reyting kovasına göre seçilen ölçüt"></canvas></div>
+    <p class="grafik-not" id="kesifNot"></p>
+  </div>
+
+  <div class="izgara izgara-2">
+    <div class="kart"><h3>Aynı kovada hızlı hamle daha mı isabetli?</h3>
+      <div class="kontroller"><div class="secim" id="iyiHiz" role="group" aria-label="Hız türü"></div></div>
+      <div class="grafik-kutu kisa"><canvas id="gIyi" aria-label="Hızlı ve yavaş hamlelerin iyi hamle oranı"></canvas></div>
+      <p class="grafik-not">21 hücrenin tamamında hızlı hamleler daha sık "iyi" (ortalama +9,3 puan). Dürüst oyuncular kolay pozisyonları hızlı oynar; hız ile doğruluk ilişkisi büyük ölçüde <b>pozisyon zorluğundan</b> gelir.</p></div>
+    <div class="kart"><h3>Naif kural reytingi ölçüyor</h3>
+      <div class="kontroller"><div class="secim" id="naifHiz" role="group" aria-label="Hız türü"></div></div>
+      <div class="grafik-kutu kisa"><canvas id="gNaif" aria-label="Naif ve koşullu kuralın işaretleme oranı"></canvas></div>
+      <p class="grafik-not">"Hızlı hamle oranı en yüksek %10'u şüpheli say" kuralı. Naif sürüm tüm oyuncuları birlikte sıralar; koşullu sürüm her oyuncuyu kendi reyting kovasıyla kıyaslar.</p></div>
+  </div>
+
+  <div class="not-kutu bilgi"><span class="simge">i</span><div><b>Çürütme:</b> "Hızlı karar = motor" varsayımı tutmuyor. Güçlü oyuncular daha hızlı oynuyor (Blitz'de hızlı hamle oranı %22'den %49'a çıkıyor). Mutlak hıza bakan bir kural Bullet'ta en güçlü oyuncuların %58'ini, en zayıfların %0'ını işaretliyor.</div></div>
+</section>
+
+<!-- ============================================================ 4. MODEL -->
+<section class="bolum" id="model" aria-labelledby="model-baslik">
+  <div class="bolum-bas"><div><div class="ust-etiket">Notebook 03</div><h2 id="model-baslik">Anomali modeli (Spark MLlib)</h2>
+  <p class="giris">"Az hata yapıyor" tek başına anlamsız: kolay pozisyonda herkes az hata yapar. Bu yüzden iki adımlı bir yöntem kuruldu: önce <b>beklenen kayıp</b> modellenir, sonra oyuncunun bundan sapması kendi reyting grubuyla kıyaslanır.</p></div></div>
+
+  <div class="akis" style="margin-bottom:18px">
+    <div class="kutu"><b>GBT beklenen kayıp</b>Reyting, hamle sırası, konum dengesi, harcanan ve kalan süre, hız türü → bu koşullarda tipik kayıp</div><span class="ok">→</span>
+    <div class="kutu"><b>Artık</b>Gerçek − beklenen (log ölçeğinde). Negatif = beklenenden iyi</div><span class="ok">→</span>
+    <div class="kutu"><b>Hücre içi z-skor</b>4 özellik, oyuncunun hız × reyting hücresine göre ölçeklenir</div><span class="ok">→</span>
+    <div class="kutu"><b>KMeans (k = 4)</b>En yakın oyuncu tipine uzaklık = anomali skoru</div>
+  </div>
+
+  <div class="izgara izgara-4" id="modelOlcu"></div>
+
+  <div class="izgara izgara-2">
+    <div class="kart"><h3>Özellik önemleri (GBT)</h3><div class="grafik-kutu kisa"><canvas id="gOnem" aria-label="GBT özellik önemleri"></canvas></div>
+      <p class="grafik-not">En önemli özellik konumun dengesi: dengeli konumlarda hata yapmak daha kolaydır. Değerler Spark'ın raporuyla birebir aynıdır.</p></div>
+    <div class="kart"><h3>Beklenen kayıp hesaplayıcı</h3>
+      <p style="color:var(--metin-2);margin-top:0">Modelin kendisi bu tarayıcıda çalışıyor (30 ağaç). Koşulları değiştir, modelin "normal" kayıp tahminini gör.</p>
+      <div class="izgara izgara-2" style="gap:10px 16px" id="hesaplayici"></div>
+      <div class="olcu vurgulu" style="margin-top:12px"><div class="ad">Bu koşullarda beklenen kayıp</div><div class="deger" id="hesapSonuc">–</div><div class="alt" id="hesapAlt"></div></div>
+    </div>
+  </div>
+
+  <div class="kart"><h3>Oyuncu tipleri: KMeans küme merkezleri</h3>
+    <p style="color:var(--metin-2)">Her satır bir küme merkezi (z-skor). Turuncu: grubun üstü, mavi: altı. Küme 3 "beklenenden iyi, süresi tutarlı, süre–hata ilişkisi zayıf" oyuncuları toplar; motor kullanımıyla tutarlı bir profildir ama tek başına kanıt değildir.</p>
+    <div class="tablo-kap" id="tKume"></div></div>
+
+  <div class="izgara izgara-2">
+    <div class="kart"><h3>Adalet: aynı en üst %10 dilimi</h3>
+      <div class="kontroller"><div class="secim" id="mlibHiz" role="group" aria-label="Hız türü"></div></div>
+      <div class="grafik-kutu kisa"><canvas id="gMlib" aria-label="Naif kural ve MLlib skoru işaretleme oranı"></canvas></div>
+      <p class="grafik-not">Naif hız kuralı kovalara göre %0–58 arası işaretlerken MLlib skoru %6–13 aralığında kalır.</p></div>
+    <div class="kart"><h3>Model kalibrasyonu: hücre başına ortalama artık</h3>
+      <div class="grafik-kutu kisa"><canvas id="gArtik" aria-label="Hücre başına ortalama artık"></canvas></div>
+      <p class="grafik-not">Sıfıra yakın olmalı. Küçük sistematik sapmalar hücre içi z-skor ile düzeltilir.</p></div>
+  </div>
+  <div class="not-kutu uyari"><span class="simge">!</span><div><b>Gürültü:</b> Az hamleli oyuncularda skor daha oynaktır. Skorun en üst %5'inde olma oranı 200–400 hamlede %5,7, 400 hamle üstünde ~%2,9. Bu yüzden güvenilir değerlendirme için en az 5 oyun ve 200 analiz hamlesi şartı konuldu.</div></div>
+</section>
+
+<!-- ============================================================ 5. DENEY -->
+<section class="bolum" id="deney" aria-labelledby="deney-baslik">
+  <div class="bolum-bas"><div><div class="ust-etiket">Notebook 04 · 05</div><h2 id="deney-baslik">Hile deneyi laboratuvarı</h2>
+  <p class="giris">Etiketli hileci verisi olmadığı için yöntem kontrollü bir deneyle sınandı: oyuncuların rastgele yarısı "sentetik hileci" yapıldı ve hamlelerinin bir kısmı motor hamlesine çevrildi. Skorlar bu hilecileri ne kadar yakalıyor, temiz oyunculara ne kadar yanlış alarm veriyor?</p></div></div>
+
+  <div class="izgara izgara-3" style="margin-bottom:18px">
+    <div class="olcu"><div class="ad">Kontrol grubu</div><div class="deger">2.154</div><div class="alt">temiz oyuncu × hız</div></div>
+    <div class="olcu"><div class="ad">Sentetik hileci</div><div class="deger">2.187</div><div class="alt">motor hamlesi: kayıp 0–3 cp</div></div>
+    <div class="olcu"><div class="ad">Senaryolar</div><div class="deger">2 × 3</div><div class="alt">A: yalnız hamle · B: hamle + sabit süre · %10/25/50</div></div>
+  </div>
+
+  <div class="kart">
+    <div class="kart-bas"><h3>Yakalama gücü</h3>
+      <div class="kontroller" style="margin:0">
+        <div class="kontrol"><span>Senaryo</span><div class="secim" id="deneySen" role="group" aria-label="Senaryo"></div></div>
+        <div class="kontrol"><span>Motor hamlesi oranı</span><div class="secim" id="deneyOran" role="group" aria-label="Hile oranı"></div></div>
+        <div class="kontrol"><span>Ölçüt</span><div class="secim" id="deneyOlcut" role="group" aria-label="Ölçüt"></div></div>
+      </div></div>
+    <div class="grafik-kutu"><canvas id="gDeney" aria-label="Skorların yakalama gücü"></canvas></div>
+    <p class="grafik-not" id="deneyNot"></p>
+  </div>
+
+  <div class="kart"><h3>Hile oranı arttıkça</h3>
+    <div class="kontroller"><div class="secim" id="deneySen2" role="group" aria-label="Senaryo"></div></div>
+    <div class="grafik-kutu kisa"><canvas id="gDeneyCizgi" aria-label="Hile oranına göre AUC"></canvas></div>
+    <p class="grafik-not">Kesikli çizgi şans düzeyi (AUC 0,5). Naif hız kuralı B senaryosunda hile arttıkça daha da kötüleşir: süresini sabitleyen hileci daha "hızlı" görünmez.</p></div>
+
+  <div class="kart">
+    <div class="kart-bas"><h3>Adalet ısı haritası (B senaryosu, %25 hile)</h3>
+      <div class="kontroller" style="margin:0">
+        <div class="kontrol"><span>Skor</span><div class="secim" id="adaletSkor" role="group" aria-label="Skor"></div></div>
+        <div class="kontrol"><span>Ölçüt</span><div class="secim" id="adaletOlcut" role="group" aria-label="Ölçüt"></div></div>
+      </div></div>
+    <p style="color:var(--metin-2);margin-top:4px" id="adaletAciklama"></p>
+    <div class="tablo-kap" id="tAdalet"></div>
+    <p class="grafik-not">Eşik temiz oyuncuların genel %95'inde sabit. Adil bir skorda yanlış alarm oranı (FPR) her hücrede ~%5 olmalı. Hücredeki küçük sayı temiz oyuncu sayısıdır (n).</p>
+  </div>
+
+  <div class="kart"><h3>Hamle sayısına göre güvenilirlik</h3><div class="tablo-kap" id="tBant"></div></div>
+</section>
+
+<!-- ============================================================ 6. DERİN -->
+<section class="bolum" id="derin" aria-labelledby="derin-baslik">
+  <div class="bolum-bas"><div><div class="ust-etiket">Notebook 05</div><h2 id="derin-baslik">Derin öğrenme: hamle dizisinden reyting</h2>
+  <p class="giris">Maia projesinden esinlenen bir Transformer, bir oyuncunun bir oyundaki hamle dizisinden reytingini tahmin eder. Hamleleri gerçek reytinginin ima ettiğinden çok daha güçlüyse tahmin gerçeğin üstüne çıkar; bu fark "beklenenden iyi" sapmadır.</p></div></div>
+
+  <div class="izgara izgara-2">
+    <div class="kart"><h3>Model mimarisi</h3>
+      <div class="mimari">
+        <div class="yan"><span>Hamle (SAN)</span><span>Kayıp kovası</span><span>Denge kovası</span><span>Süreler</span><span>Sıra</span><span>Hız</span></div>
+        <div class="ok">↓ toplanır (her hamle bir token)</div>
+        <div class="ana">Transformer kodlayıcı · 2–3 katman · 4 dikkat başı</div>
+        <div class="ok">↓</div>
+        <div>Ortalama havuzlama</div>
+        <div class="ok">↓</div>
+        <div>MLP → reyting tahmini</div>
+      </div>
+      <p class="grafik-not" style="margin-top:12px">Oyuncu bazında 3 katlı çapraz uydurma: her oyuncunun skoru, onu hiç görmemiş bir modelle hesaplandı. GPU kotası dolu olduğu için CPU'da küçültülmüş modelle eğitildi (32 hamle, 64 boyut, 2 katman, 4 epoch).</p></div>
+    <div class="kart"><h3>Reyting tahmini doğruluğu</h3><div class="grafik-kutu kisa"><canvas id="gMae" aria-label="Modellerin reyting tahmin hatası"></canvas></div>
+      <p class="grafik-not">92.566 dizi · 45.416 oyuncu × hız. Hamlenin kimliğini eklemek hatayı yalnızca 185'ten 183 puana indirdi.</p></div>
+  </div>
+
+  <div class="kart">
+    <div class="kart-bas"><h3>Hile tespitinde Transformer ve MLlib</h3>
+      <div class="kontroller" style="margin:0"><div class="secim" id="derinSen" role="group" aria-label="Senaryo"></div></div></div>
+    <div class="grafik-kutu"><canvas id="gDerin" aria-label="Transformer ve MLlib AUC karşılaştırması"></canvas></div>
+  </div>
+  <div class="not-kutu bilgi"><span class="simge">i</span><div><b>Dürüst bulgu:</b> Daha karmaşık model daha iyi tespit anlamına gelmedi. Transformer reytingi en iyi tahmin eden model olsa da, hileyi MLlib skorundan ve hatta naif "düşük ortalama kayıp" kuralından daha zayıf yakaladı. Muhtemel nedenler: model genel reyting için eğitildi, CPU yüzünden küçültüldü, enjeksiyonda hamlenin kendisi değişmedi.</div></div>
+</section>
+
+<!-- ============================================================ 7. TÜRKİYE -->
+<section class="bolum" id="turkiye" aria-labelledby="turkiye-baslik">
+  <div class="bolum-bas"><div><div class="ust-etiket">Notebook 06</div><h2 id="turkiye-baslik">Türkiye köprüsü ve gerçek doğrulama</h2>
+  <p class="giris">FIDE standart reyting listesiyle Türk oyuncular dünya geneliyle kıyaslandı. Lichess API'si ile hesap bayrakları ve Lichess'in kendi "kural ihlali" (ToS) işaretleri alındı. Bu işaretler, skorumuzu gerçek veriyle sınamanın tek yolu.</p></div></div>
+
+  <div class="izgara izgara-4" id="trOlcu"></div>
+
+  <div class="izgara izgara-2">
+    <div class="kart"><h3>FIDE: Türkiye ve dünya</h3><div class="tablo-kap" id="tFide"></div>
+      <p class="grafik-not">Türk aktif oyuncular dünyaya göre belirgin şekilde genç; satranç tabanı büyük ölçüde okul çağındakilerden oluşuyor.</p></div>
+    <div class="kart"><h3>Reyting aralıkları</h3><div class="grafik-kutu kisa"><canvas id="gReytingAralik" aria-label="Grupların %10–%90 reyting aralığı"></canvas></div>
+      <p class="grafik-not">Çubuk %10–%90 aralığı, nokta medyan. FIDE (tahta başı) ve Lichess (çevrim içi blitz) aynı ölçekte değildir. Lichess TR örneği küçüktür (n = 23).</p></div>
+  </div>
+
+  <div class="kart">
+    <div class="kart-bas"><h3>Gerçek etiketle doğrulama: Lichess ToS işareti</h3><span class="rozet mavi" id="tosRozet"></span></div>
+    <div class="izgara izgara-2">
+      <div><div class="grafik-kutu kisa"><canvas id="gTosAuc" aria-label="Skorların ToS işaretini ayırt etme gücü"></canvas></div>
+        <p class="grafik-not">Hata çubukları %95 bootstrap güven aralığı. Kesikli çizgi şans düzeyi.</p></div>
+      <div><div class="grafik-kutu kisa"><canvas id="gTosOndalik" aria-label="Skor ondalığına göre ToS oranı"></canvas></div>
+        <p class="grafik-not">Oyuncular skorlarına göre 10 eşit gruba ayrıldı. "Beklenenden iyi" skoru arttıkça ToS işaretli hesap oranı yükselir; hızlı hamle oranı arttıkça ise düşer.</p></div>
+    </div>
+    <div class="not-kutu uyari" style="margin-bottom:0"><span class="simge">!</span><div>ToS işareti kesin bir hile etiketi değildir (puan manipülasyonu gibi başka ihlalleri de kapsayabilir, birçok hileci hiç işaretlenmemiş olabilir). Sonuçlar yalnızca toplu olarak verilmiştir; hiçbir hesap listelenmemiştir.</div></div>
+  </div>
+
+  <div class="kart"><h3>Sorgulanan hesaplarda en sık bayraklar</h3><div class="grafik-kutu kisa"><canvas id="gBayrak" aria-label="En sık hesap bayrakları"></canvas></div>
+    <p class="grafik-not">6.000 hesaptan bayrağı olanlar (%31,6). Lichess istek sınırı nedeniyle hedeflenen 15.000 hesabın 6.000'i sorgulanabildi; Türkiye bayraklı hesapların gelişim eğrisi bu yüzden elde edilemedi.</p></div>
+</section>
+
+<!-- ============================================================ 8. İNCELE -->
+<section class="bolum" id="incele" aria-labelledby="incele-baslik">
+  <div class="bolum-bas"><div><div class="ust-etiket">Etkileşimli araç</div><h2 id="incele-baslik">Oyun ve oyuncu incele</h2>
+  <p class="giris">Bir Lichess kullanıcı adı ya da oyun bağlantısı yaz, araç oyunları Lichess'ten getirip projedeki modelle incelesin: her hamlenin hatası ve süresi ölçülür, "bu koşullarda beklenen hata" ile kıyaslanır ve oyuncu 2017-05 veri setindeki kendi reyting grubuna göre konumlandırılır.</p></div></div>
+
+  <div class="not-kutu etik"><span class="simge">!</span><div><b>Bu araç hüküm vermez.</b> Sonuçlar istatistiksel sinyallerdir, hile kanıtı değildir. Tek oyun çok gürültülüdür; anlamlı bir oyuncu değerlendirmesi için en az <b>5 oyun</b> ve <b>200 analiz hamlesi</b> gerekir. Başkaları hakkında suçlama amacıyla kullanma.</div></div>
+
+  <div class="kart hizli-baslangic">
+    <h3>Hızlı başlangıç</h3>
+    <ol class="adimlar"><li>Lichess <b>kullanıcı adını</b>, bir <b>oyun bağlantısını</b> ya da <b>PGN</b> metnini yaz.</li><li><b>İncele</b>'ye bas (ya da Enter).</li><li>Önce sade dille <b>kısa sonucu</b>, altında grafikleri ve hamle hamle analizi gör.</li></ol>
+    <div class="hizli-satir">
+      <textarea id="hizliGirdi" rows="1" spellcheck="false" autocomplete="off" aria-label="Lichess kullanıcı adı, oyun bağlantısı ya da PGN" placeholder="kullanici_adi   ya da   https://lichess.org/AbCdEfGh"></textarea>
+      <select id="hizliSayi" aria-label="Kullanıcı adında getirilecek oyun sayısı" title="Kullanıcı adı yazılırsa kaç oyun getirilsin">
+        <option value="10">Son 10 oyun</option><option value="30" selected>Son 30 oyun</option><option value="60">Son 60 oyun</option>
+      </select>
+      <button class="dugme ana" id="hizliDugme">İncele</button>
+    </div>
+    <p class="hizli-ipucu">Kullanıcı adında, o oyuncunun bilgisayar analizi yapılmış son dereceli oyunları getirilir (internet gerekir). Denemek için: <button type="button" class="metin-dugme" data-hizli-ornek="tek">örnek bir oyun</button> · <button type="button" class="metin-dugme" data-hizli-ornek="coklu">7 oyunluk oyuncu örneği</button></p>
+    <div id="hizliDurum" role="status" aria-live="polite"></div>
+  </div>
+
+  <div class="kart">
+    <div class="kart-bas" style="margin-bottom:4px"><h3 style="font-size:16px">Diğer yükleme yolları</h3></div>
+    <div class="sekmeler" role="tablist" aria-label="Oyun yükleme yöntemi">
+      <button role="tab" aria-selected="true" data-sekme="sYapistir" id="tabYapistir">PGN yapıştır</button>
+      <button role="tab" aria-selected="false" data-sekme="sLichess" id="tabLichess">Lichess bağlantısı</button>
+      <button role="tab" aria-selected="false" data-sekme="sOrnek" id="tabOrnek">Örnek oyunlar</button>
+    </div>
+    <div class="sekme-icerik etkin" id="sYapistir" role="tabpanel" aria-labelledby="tabYapistir">
+      <p style="color:var(--metin-2);margin-top:0">Lichess'te oyunu aç → <b>Paylaş ve dışa aktar</b> → PGN'yi "saat" ve "değerlendirme" seçenekleri açık şekilde kopyala. Birden fazla oyunu arka arkaya yapıştırabilirsin.</p>
+      <textarea id="pgnGirdi" spellcheck="false" placeholder='[Event "Rated Blitz game"]&#10;[WhiteElo "1650"]&#10;[BlackElo "1620"]&#10;[TimeControl "300+3"]&#10;&#10;1. e4 { [%eval 0.18] [%clk 0:05:00] } 1... e5 { [%eval 0.2] [%clk 0:05:00] } ...'></textarea>
+      <div class="dugme-grup" style="margin-top:10px">
+        <button class="dugme ana" id="pgnAnaliz">Analiz et</button>
+        <label class="dugme" for="pgnDosya">PGN dosyası seç</label><input type="file" id="pgnDosya" accept=".pgn,.txt" hidden multiple>
+        <button class="dugme" id="pgnTemizle">Temizle</button>
+      </div>
+    </div>
+    <div class="sekme-icerik" id="sLichess" role="tabpanel" aria-labelledby="tabLichess">
+      <p style="color:var(--metin-2);margin-top:0">Her satıra bir Lichess oyun bağlantısı ya da 8 karakterlik oyun kimliği yaz. Oyunun Lichess'te <b>bilgisayar analizi</b> yapılmış olmalı; yoksa değerlendirme bilgisi gelmez. İnternet bağlantısı gerekir.</p>
+      <textarea id="lichessGirdi" style="min-height:110px" spellcheck="false" placeholder="https://lichess.org/AbCdEfGh&#10;IjKlMnOp"></textarea>
+      <div class="dugme-grup" style="margin-top:10px"><button class="dugme ana" id="lichessGetir">Oyunları getir ve analiz et</button><span id="lichessDurum" style="font-size:13.5px;color:var(--metin-2)"></span></div>
+    </div>
+    <div class="sekme-icerik" id="sOrnek" role="tabpanel" aria-labelledby="tabOrnek">
+      <p style="color:var(--metin-2);margin-top:0">Örnekler projenin veri kaynağından (Lichess 2017-05, CC0) seçilmiş gerçek oyunlardır; oyuncu adları silinmiştir. Çoklu örnekte farklı oyunlar, oyuncu düzeyi değerlendirmeyi göstermek için tek bir kurgusal oyuncuya atanmıştır.</p>
+      <div class="dugme-grup" id="ornekDugmeler"></div>
+    </div>
+    <div id="yukleMesaj" role="status" aria-live="polite"></div>
+  </div>
+
+  <div id="sonucAlani" hidden>
+    <div class="kart sade-ozet" id="sadeOzet"></div>
+    <div class="kart">
+      <div class="kart-bas"><h3>Yüklenen oyunlar</h3><span class="rozet gri" id="oyunSayac"></span></div>
+      <div class="tablo-kap"><table class="tablo" id="tOyunlar"></table></div>
+      <div class="kontroller" style="margin-top:14px">
+        <label class="kontrol"><span>İncelenecek oyuncu</span><select id="oyuncuSec"></select></label>
+        <label class="kontrol"><span>Hız türü</span><select id="hizSec"></select></label>
+      </div>
+      <p class="grafik-not" id="secimNot"></p>
+    </div>
+
+    <div class="kart">
+      <div class="kart-bas"><h3>Oyuncu özeti</h3><span id="guvenRozet"></span></div>
+      <div class="izgara izgara-2" style="gap:12px;margin-bottom:12px">
+        <div><div style="display:flex;justify-content:space-between;font-size:13px;color:var(--metin-2)"><span>Oyun sayısı</span><b id="guvOyun"></b></div><div class="ilerleme" id="guvOyunCubuk"><div></div></div></div>
+        <div><div style="display:flex;justify-content:space-between;font-size:13px;color:var(--metin-2)"><span>Analiz hamlesi</span><b id="guvHamle"></b></div><div class="ilerleme" id="guvHamleCubuk"><div></div></div></div>
+      </div>
+      <div class="izgara izgara-4" id="ozetOlcu"></div>
+    </div>
+
+    <div class="kart">
+      <div class="kart-bas"><h3>Grup içindeki konum</h3><span class="rozet gri" id="hucreRozet"></span></div>
+      <p style="color:var(--metin-2);margin-top:0" id="konumAciklama"></p>
+      <div id="konumCubuklar"></div>
+      <div class="izgara izgara-2" style="margin-top:8px">
+        <div><h4>Özelliklerin z-skorları</h4><div class="grafik-kutu kisa"><canvas id="gZ" aria-label="Özelliklerin z-skorları"></canvas></div></div>
+        <div><h4>Ne anlama geliyor?</h4><div id="yorumListe" style="font-size:14px;color:var(--metin-2)"></div></div>
+      </div>
+    </div>
+
+    <div class="kart">
+      <div class="kart-bas"><h3>Hamle hamle</h3>
+        <div class="kontroller" style="margin:0"><label class="kontrol"><span>Oyun</span><select id="oyunSec"></select></label><button class="dugme kucuk" id="csvIndir" title="Seçili oyuncunun bütün hamle analizini CSV olarak indir">CSV indir</button><button class="dugme kucuk" id="jsonIndir" title="Oyuncu özetini ve grup içi konumu JSON olarak indir">Özeti JSON indir</button></div></div>
+      <div class="grafik-kutu uzun"><canvas id="gHamle" aria-label="Hamle başına kayıp, beklenen kayıp ve süre"></canvas></div>
+      <p class="grafik-not">Çubuk: gerçek kayıp (cp) · <span class="renk-anahtar" style="--r:var(--iyi)"></span>iyi (≤ 5) <span class="renk-anahtar" style="--r:var(--seri-1)"></span>olağan <span class="renk-anahtar" style="--r:var(--uyari)"></span>hata (30–99) <span class="renk-anahtar" style="--r:var(--tehlike)"></span>büyük hata (≥ 100) <span class="renk-anahtar" style="--r:var(--metin-soluk)"></span>açılış, analiz dışı. Düz çizgi (açık temada koyu, koyu temada beyaz): modelin aynı koşullarda beklediği kayıp. Mor noktalı çizgi (sağ eksen): harcanan süre. Oyun kararlı hâle geldikten sonraki (±10 piyon) hamleler çizilmez.</p>
+      <div class="izgara izgara-2" style="margin-top:8px">
+        <div><h4>Değerlendirme eğrisi (beyaz açısından)</h4><div class="grafik-kutu kisa"><canvas id="gEval" aria-label="Oyun boyunca motor değerlendirmesi"></canvas></div></div>
+        <div><h4>Süre ve kayıp</h4><div class="grafik-kutu kisa"><canvas id="gDagilim" aria-label="Hamle süresi ve kayıp dağılımı"></canvas></div></div>
+      </div>
+      <details class="aciklama"><summary>Hamle tablosu</summary>
+        <div class="kontroller"><label class="onay"><input type="checkbox" id="yalnizAnaliz" checked> Yalnız seçili oyuncunun analiz hamleleri</label></div>
+        <div class="tablo-kap yuksek"><table class="tablo" id="tHamle"></table></div>
+      </details>
+    </div>
+
+    <div class="kart">
+      <h3>"Ne olurdu?" simülatörü</h3>
+      <p style="color:var(--metin-2);margin-top:0">Notebook 04'teki deneyin aynısı: seçili oyuncunun analiz hamlelerinin bir kısmı <b>yapay olarak</b> motor hamlesine çevrilir. Skorun bu değişime nasıl tepki verdiğini görmek içindir; gerçek oyunlar değişmez.</p>
+      <div class="kontroller">
+        <label class="kontrol" style="min-width:240px"><span>Motor hamlesi oranı: <b id="simOranYazi">%25</b></span><input type="range" id="simOran" min="0" max="60" step="5" value="25"></label>
+        <label class="onay"><input type="checkbox" id="simSure" checked> Süreyi de sabitle (B senaryosu)</label>
+      </div>
+      <div class="tablo-kap"><table class="tablo" id="tSim"></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 9. YÖNTEM -->
+<section class="bolum" id="yontem" aria-labelledby="yontem-baslik">
+  <div class="bolum-bas"><div><div class="ust-etiket">Belgeler</div><h2 id="yontem-baslik">Yöntem, etik ve sınırlılıklar</h2>
+  <p class="giris">Projenin nasıl yapıldığı, hangi etik ilkelere uyduğu ve sonuçların nerede yanılabileceği.</p></div></div>
+
+  <div class="izgara izgara-2">
+    <div class="kart"><h3>Etik ilkeler</h3>
+      <ul style="color:var(--metin-2);padding-left:18px">
+        <li><b>Masumiyet karinesi:</b> Hiçbir "hileci listesi" üretilmedi; yüksek skor suçlama değil, "dağılımın ucunda" demektir.</li>
+        <li><b>Anonimleştirme:</b> Adlar gizli tuzlu HMAC-SHA256 ile geri döndürülemez kodlara çevrildi; oyun bağlantıları atıldı. Lichess API için gereken adlar yalnızca bellekte tutuldu ve silindi.</li>
+        <li><b>Yalnız toplu sonuç:</b> Bu arayüzdeki bütün veriler toplulaştırılmıştır; oyuncu düzeyinde kayıt içermez.</li>
+        <li><b>Yanlış pozitif ölçümü:</b> Yanlış alarm oranı sentetik hile enjeksiyonuyla ölçüldü ve gruplara göre raporlandı.</li>
+        <li><b>İnsan incelemesi:</b> Skor yalnızca insan incelemesine yönlendirme amacıyla kullanılabilir; istatistiksel kanıt, gözlemsel kanıtın yerini tutmaz.</li>
+      </ul></div>
+    <div class="kart"><h3>Sürdürülebilir Kalkınma Amaçları</h3>
+      <p style="color:var(--metin-2)"><span class="rozet mavi">SKA 4.4</span> Büyük veri işleme, olasılıksal veri yapıları, makine öğrenmesi ve derin öğrenme becerileri açık veri üzerinde, tekrarlanabilir biçimde uygulandı.</p>
+      <p style="color:var(--metin-2)"><span class="rozet mavi">SKA 16.10</span> Yalnız açık lisanslı ve kamuya açık veri kullanıldı, bireylerin mahremiyeti korundu ve otomatik kararların belirli grupları haksız biçimde hedeflemesine karşı ölçülebilir bir denetim (gruplara göre FPR) önerildi.</p></div>
+  </div>
+
+  <div class="kart"><h3>Sınırlılıklar</h3>
+    <div class="izgara izgara-2" style="color:var(--metin-2);font-size:14.5px">
+      <div><b>Örneklem:</b> Tek ay (2017-05), ayın ilk 400 MB'ı ve yalnızca motor analizi olan oyunlar (%8,3, Classical ağırlıklı).</div>
+      <div><b>Etiket yokluğu:</b> Sentetik hile basit bir modeldir (motor hamlesi = çok küçük kayıp). ToS işareti kesin hile etiketi değildir.</div>
+      <div><b>Motor değerlendirmesi:</b> Lichess sunucu analizinden gelir; derinliği her oyunda aynı değildir. Motorun "en iyi hamlesi" bilinmediği için birebir eşleşme oranı hesaplanamadı.</div>
+      <div><b>Zaman farkı:</b> Arayüzde incelenen güncel oyunlar 2017 dağılımlarıyla kıyaslanır; reyting düzeyleri ve oyuncu kitlesi o günden bu yana değişmiştir. 2018'de eklenen Rapid, 2017 kuralıyla Classical sayılır.</div>
+      <div><b>Derin öğrenme:</b> GPU kotası nedeniyle küçültülmüş model; tam boy model farklı sonuç verebilir.</div>
+      <div><b>Türkiye köprüsü:</b> Lichess istek sınırı nedeniyle TR örneği küçük, gelişim eğrisi elde edilemedi; FIDE ve Lichess reytingleri aynı ölçekte değildir.</div>
+    </div></div>
+
+  <div class="kart"><h3>Tekrarlanabilirlik: notebook'lar</h3><div class="tablo-kap"><table class="tablo">
+    <thead><tr><th>Notebook</th><th>İçerik</th><th>Araçlar</th><th>Süre</th></tr></thead>
+    <tbody>
+      <tr><td><code>01_veri_hatti</code></td><td>Kısmi indirme, zstd akış ayrıştırma, anonimleştirme, Parquet</td><td>zstandard, pyarrow, PySpark</td><td>~10 dk</td></tr>
+      <tr><td><code>02_kesifsel_analiz</code></td><td>CPL, reytinge koşullu dağılımlar, çürütme, HLL, Count-Min</td><td>PySpark, pandas</td><td>~3 dk</td></tr>
+      <tr><td><code>03_ml_anomali</code></td><td>GBT beklenen hata, z-skor, KMeans, adalet</td><td>Spark MLlib</td><td>~10 dk</td></tr>
+      <tr><td><code>04_hile_enjeksiyonu</code></td><td>Sentetik hile, AUC/TPR/FPR, adalet</td><td>PySpark, scikit-learn</td><td>~8 dk</td></tr>
+      <tr><td><code>05_dl_transformer</code></td><td>Transformer reyting tahmini, çapraz uydurma</td><td>PyTorch</td><td>10–25 dk</td></tr>
+      <tr><td><code>06_turkiye_koprusu</code></td><td>FIDE, Lichess API, ToS çapraz kontrolü</td><td>requests, pandas</td><td>15–45 dk</td></tr>
+    </tbody></table></div>
+    <p class="grafik-not">Bu arayüzün verisi <code>araclar/hazirla.mjs</code> ile notebook çıktılarından üretilir. Tarayıcıdaki model, Spark modelinin ağaçlarından birebir taşınmıştır (özellik önemleri ≤ 0,0005 farkla aynı; 56.712 gerçek hamlede R² 0,090, notebook 0,094).</p></div>
+</section>
+
+<!-- ============================================================ 10. SÖZLÜK -->
+<section class="bolum" id="sozluk" aria-labelledby="sozluk-baslik">
+  <div class="bolum-bas"><div><div class="ust-etiket">Belgeler</div><h2 id="sozluk-baslik">Sözlük</h2>
+  <p class="giris">Arayüzde geçen teknik terimlerin kısa açıklamaları.</p></div></div>
+  <div class="kart"><dl class="sozluk" id="sozlukListe"></dl></div>
+</section>
+
+<div class="gezinme" id="gezinme"></div>
+<div class="alt-bilgi">Emrah Dursun · Bitlis Eren Üniversitesi, Bilgisayar Mühendisliği · Büyük Veri ve Açık Veri Analitiği · Dr. Öğr. Üyesi Davut ARI · Veri: Lichess açık veri tabanı (CC0), FIDE.</div>
+</main>
+</div>
+
+<script src="vendor/chart.umd.min.js"></script>
+<script src="js/veri.js?v=5"></script>
+<script src="js/ornekler.js?v=5"></script>
+<script src="js/motor.js?v=5"></script>
+<script src="js/arac.js?v=5"></script>
+<script src="js/bolumler.js?v=5"></script>
+<script src="js/incele.js?v=5"></script>
+<script src="js/uygulama.js?v=5"></script>
+</body>
+</html>
