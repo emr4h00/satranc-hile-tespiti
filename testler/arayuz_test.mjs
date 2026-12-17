@@ -253,6 +253,21 @@ await test("hızlı başlangıç: örnek bağlantıları sade sonuç kartını d
   dogrula(!/NaN|undefined/.test(d.sade), "sade özette NaN");
   dogrula(!(await sayfa.$("#paylasDugme")), "örnekte paylaş düğmesi olmamalı");
 });
+await test("gerçek etiketli model kartı: tek oyunda 'veri yetersiz', çoklu örnekte yüzdelik konum", async () => {
+  await sayfa.click('[data-hizli-ornek="tek"]');
+  await bekle(400);
+  let m = await sayfa.evaluate(() => ({ gizli: document.getElementById("modelKart").hidden, metin: document.getElementById("modelKart").innerText }));
+  dogrula(!m.gizli && /Veri yetersiz/.test(m.metin), "tek oyun: " + m.metin.slice(0, 160));
+  await sayfa.click('[data-hizli-ornek="coklu"]');
+  await bekle(600);
+  m = await sayfa.evaluate(() => ({ gizli: document.getElementById("modelKart").hidden, metin: document.getElementById("modelKart").innerText,
+    satir: document.querySelectorAll("#modelKart table.tablo tbody tr").length, isaretci: !!document.querySelector("#modelKart .isaretci") }));
+  dogrula(!m.gizli && /işaretsiz hesapların %[\d,]+'/.test(m.metin), "çoklu: " + m.metin.slice(0, 200));
+  dogrula(/Olağan aralıkta|Dikkat çekici|Çok uç/.test(m.metin), "rozet yok");
+  dogrula(m.satir === 5 && m.isaretci, `sinyal satırı ${m.satir}`);
+  dogrula(/hüküm değildir/.test(m.metin), "etik uyarı yok");
+  dogrula(!/NaN|undefined|null/.test(m.metin), "model kartında NaN/undefined");
+});
 await test("hızlı başlangıç: kutuya PGN yapıştırılınca da çalışır (Enter ile)", async () => {
   const pgn = await sayfa.evaluate(() => window.ORNEK_OYUNLAR.tekler[0].pgn);
   await sayfa.fill("#hizliGirdi", pgn);

@@ -89,6 +89,7 @@
     if (!oyunlar.some((o) => o.no === S.oyunIndeks)) S.oyunIndeks = oyunlar.length ? oyunlar[0].no : 0;
     oyunTablosu();
     sadeOzetCiz();
+    modelCiz();
     ozetCiz();
     konumCiz();
     oyunSecenekleri();
@@ -164,6 +165,66 @@
       catch (e) { window.prompt("Bağlantıyı kopyala:", u.href); }
       setTimeout(() => { pd.textContent = "Bağlantıyı kopyala"; }, 2000);
     });
+  }
+
+  // ---------------------------------------------------------------- denetimli model (gerçek etiketle eğitilmiş)
+  const HM = window.HesapModelFabrika && window.ChessJS ? window.HesapModelFabrika(window.ChessJS.Chess) : null;
+  const MD = window.HILE_MODELI || null;
+
+  /** Değerin, 201 noktalı yüzdelik tablosundaki konumu (0–100). */
+  function tabloKonum(v, t) {
+    if (v <= t[0]) return 0;
+    if (v >= t[t.length - 1]) return 100;
+    for (let i = 1; i < t.length; i++) if (v <= t[i]) { const a = t[i - 1], b = t[i]; return ((i - 1) + (b > a ? (v - a) / (b - a) : 0.5)) * (100 / (t.length - 1)); }
+    return 100;
+  }
+
+  function modelCiz() {
+    const el = $("modelKart");
+    if (!el) return;
+    if (!HM || !MD) { el.hidden = true; return; }
+    el.hidden = false;
+    // Hesap modeli hız türünden bağımsızdır: seçili oyuncunun bütün uygun oyunları kullanılır
+    const oyunlar = S.oyunlar.filter((o) => !o.sorun && (o.analiz.bilgi.beyaz === S.oyuncu || o.analiz.bilgi.siyah === S.oyuncu));
+    const kayitlar = oyunlar.map((o) => {
+      const renk = o.analiz.bilgi.beyaz === S.oyuncu ? "beyaz" : "siyah";
+      o.modelKayit = o.modelKayit || {};
+      if (!(renk in o.modelKayit)) o.modelKayit[renk] = HM.oyunKaydi(o.oyun, o.analiz, renk);
+      return o.modelKayit[renk];
+    }).filter(Boolean);
+    const r = HM.degerlendir(MD, kayitlar);
+    const olc = MD.olcum;
+    const bas = `<div class="kart-bas"><h3>Gerçek etiketle eğitilmiş model</h3><div class="dugme-grup">ROZET</div></div>`;
+    const dipnot = `<p class="grafik-not" style="margin-bottom:0">Model, Lichess'in kural ihlali (ToS) işareti koyduğu ${A.sayi(MD.egitim.tos)} hesap ve ${A.sayi(MD.egitim.hesap - MD.egitim.tos)} işaretsiz hesabın Eylül 2026 oyunlarıyla eğitildi${olc ? `; modelin hiç görmediği Ekim 2026 hesaplarında ayırma gücü (AUC) <b>${A.sayi(olc["yeni model"].auc * 100, 0)}/100</b>` : ""}. Yalnız oyuncunun kendi hamleleri ve saat kullanımı kullanılır; rakip, sonuç ve hesap bilgisi kullanılmaz. Ayrıntılar: Yöntem bölümü.</p>`;
+    if (!r.yeterli) {
+      el.innerHTML = bas.replace("ROZET", '<span class="rozet gri">Veri yetersiz</span>') +
+        `<p style="margin:0 0 8px">Bu model bir hesabın genel davranışına bakar; en az <b>${HM.MIN_OYUN} oyun</b> ve <b>${HM.MIN_HAMLE} analiz hamlesi</b> ister. Şu an kullanılabilen: ${r.oyun} oyun, ${r.hamle} hamle.` +
+        (r.disarida ? ` Rakiple reyting farkı ${HM.MAX_FARK}'den büyük ${r.disarida} oyun modelin eğitim koşuluna uymadığı için kullanılmadı.` : "") +
+        ` Kullanıcı adıyla incelemek son analizli oyunları birlikte yükler.</p>` + dipnot;
+      return;
+    }
+    const yuzdelik = tabloKonum(r.olasilik, MD.ref.temiz_yuzdelik);
+    const rozet = yuzdelik >= 99 ? '<span class="rozet turuncu">Çok uç · üst %1</span>' : yuzdelik >= 95 ? '<span class="rozet sari">Dikkat çekici · üst %5</span>' : '<span class="rozet yesil">Olağan aralıkta</span>';
+    const esik = olc && olc.sabit_esikler;
+    const bolge = yuzdelik >= 99 && esik ? `Ekim 2026 testinde bu bölgeye (temiz hesapların üst %1'i) işaretsiz hesapların <b>%${A.sayi(esik["ust_%1"].yanlis_alarm * 100, 1)}</b>'i ve işaretli hesapların <b>%${A.sayi(esik["ust_%1"].yakalama * 100, 0)}</b>'i düştü. Gerçek hayatta hile oranı çok düşük olduğu için bu bölgedeki hesapların önemli bir kısmı yine de masumdur.`
+      : yuzdelik >= 95 && esik ? `Ekim 2026 testinde üst %5 bölgesine işaretsiz hesapların <b>%${A.sayi(esik["ust_%5"].yanlis_alarm * 100, 1)}</b>'i ve işaretli hesapların <b>%${A.sayi(esik["ust_%5"].yakalama * 100, 0)}</b>'i düştü. Bu düzey tek başına bir şey kanıtlamaz.`
+      : "Skor, işaretsiz hesapların büyük çoğunluğunun bulunduğu aralıkta.";
+    const T = MD.ref.temiz_medyan, K = MD.ref.tos_medyan, o = r.ozellik;
+    const satir = (ad, c, bicim, aciklama) => `<tr><td>${ad}<div class="grafik-not" style="margin:2px 0 0;white-space:normal">${aciklama}</div></td><td class="sayi"><b>${o[c] === null ? "–" : bicim(o[c])}</b></td><td class="sayi">${bicim(T[c])}</td><td class="sayi">${bicim(K[c])}</td></tr>`;
+    const yz = (v) => A.yuzde(v, 0), cp = (v) => `${A.sayi(v, 0)} cp`, k2 = (v) => A.sayi(v, 2);
+    el.innerHTML = bas.replace("ROZET", rozet) +
+      `<p style="margin:0 0 6px">Bu hesabın model skoru, gerçek Lichess verisindeki <b>işaretsiz hesapların %${A.sayi(yuzdelik, 1)}</b>'inden yüksek.</p>` +
+      cubuk("Model skorunun işaretsiz hesaplar arasındaki konumu", yuzdelik, `bütün hızlardan ${r.oyun} oyun · ${A.sayi(r.hamle)} analiz hamlesi`, 95) +
+      `<p style="margin:12px 0 10px;color:var(--metin-2)">${bolge}${r.disarida ? ` Rakiple reyting farkı ${HM.MAX_FARK}'den büyük ${r.disarida} oyun kullanılmadı.` : ""}</p>` +
+      `<details class="aciklama"><summary>Modelin en çok baktığı sinyaller</summary>
+        <div class="tablo-kap" style="margin-top:8px"><table class="tablo"><thead><tr><th>Sinyal</th><th class="sayi">Bu hesap</th><th class="sayi">İşaretsiz medyan</th><th class="sayi">İşaretli medyan</th></tr></thead><tbody>
+        ${satir("Temiz oyun payı", "oyun_temiz_pay", yz, "Ortalama kaybı ≤ 15 cp olan oyunların oranı (yarı zamanlı yardımın izi)")}
+        ${satir("Kazanan konumda ortalama kayıp", "kazanan_kayip", cp, "Üstün durumdayken bile hata yapmak insana özgüdür")}
+        ${satir("Süre–hata ilişkisi", "sure_hata_kor", k2, "İnsanlar zor hamlelerde uzun düşünür ve yine hata yapabilir")}
+        ${satir("Rakip hatasını cezalandırma", "firsat_cezalandirma", yz, "Rakip hata yaptıktan sonra doğru devamı bulma oranı")}
+        ${satir("Zaman baskısında kalite düşüşü", "baski_kayip_fark", cp, "Süre azalınca kayıptaki artış (insanlarda pozitif)")}
+        </tbody></table></div></details>` +
+      `<div class="not-kutu etik" style="margin-top:12px"><span class="simge">!</span><div>Bu bir hüküm değildir. Skor yalnızca istatistiksel bir konumdur; hesap hakkında karar vermek için kullanılmamalıdır. Lichess'in kendi incelemesi çok daha fazla bilgiye dayanır.</div></div>` + dipnot;
   }
 
   function kart(ad, deger, alt, vurgu) {

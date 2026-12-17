@@ -64,11 +64,22 @@ Notebook 03'te Spark MLlib ile eğitilen 30 ağaçlı GBT "beklenen kayıp" mode
 
 Doğruluk: tarayıcıdaki GBT, Spark çıktısıyla aynı ağaçları kullanır (özellik önemleri 0,0005 içinde aynı). 2017-05 verisinin 56.712 analiz hamlesinde R² = 0,090 ve RMSE = 1,789 (notebook test kümesi: 0,094 ve 1,777).
 
+## Gerçek etiketle eğitilmiş model
+
+İnceleme aracında ikinci bir kart, Lichess'in kural ihlali (ToS) işaretini gerçek etiket olarak kullanan denetimli bir modelin sonucunu gösterir.
+
+- **Eğitim:** Eylül 2026'da oynanmış analizli dereceli oyunlar; 2.080 hesap (331 ToS), ~2 milyon hamle.
+- **Model:** İki katmanlı LightGBM. Hamle modeli (250 ağaç) her hamleye pozisyon karmaşıklığı (chess.js ile yasal hamle sayısı, şah, alış, malzeme), süre ve saat bilgisiyle bir puan verir. Hesap modeli (300 ağaç) bu puanların özetlerini 41 davranış özelliğiyle birleştirir.
+- **Sızıntı önlemleri:** İşaretli rakiple oynanan oyunlar (işaret sonrası eşleşme), oyun/hamle sayısı, sonuç ve reyting farkı kullanılmaz; yalnız rakiple reyting farkı ≤ 100 olan oyunlar alınır. Etiket karıştırma testinde AUC 0,50.
+- **Kilitli test (Ekim 2026, modelin hiç görmediği 471 hesap):** AUC 0,84 [0,79–0,90]; eski skor 0,73. Temiz hesapların üst %1 eşiğinde ToS hesaplarının %48'i yakalanır, temiz hesapların %1,0'ı yanlış işaretlenir.
+- **Tarayıcıda:** `js/hesapmodel.js` eğitim betikleriyle aynı kodu çalıştırır; `js/model_veri.js` ağaçları ve işaretsiz hesapların skor dağılımını içerir. Python ile tarayıcı arasındaki en büyük olasılık farkı 400 hesapta 1·10⁻¹⁰.
+- Kart hüküm vermez; skorun işaretsiz hesaplar arasındaki yüzdelik konumunu ve o bölgedeki ölçülmüş yakalama/yanlış alarm oranlarını gösterir.
+
 ## Testler
 
 ```
-node testler/motor_test.mjs [parca.pgn.zst]     # motorun birim testleri (14 test), isteğe bağlı gerçek veri doğrulaması
-node testler/arayuz_test.mjs [ekran_klasoru]     # gerçek Chrome'da uçtan uca test (74 test; LICHESS=1 ile 77)
+node testler/motor_test.mjs [parca.pgn.zst]     # motorun birim testleri (15 test), isteğe bağlı gerçek veri doğrulaması
+node testler/arayuz_test.mjs [ekran_klasoru]     # gerçek Chrome'da uçtan uca test (75 test; LICHESS=1 ile 78)
 ```
 
 `arayuz_test.mjs` için `npm i playwright-core` ve kurulu Google Chrome gerekir (`PLAYWRIGHT_YOLU`, `CHROME_YOLU`, canlı Lichess indirmesi için `LICHESS=1` ortam değişkenleri). Kullanıcı adıyla getirme otomatik testte sınanmaz, çünkü Lichess başsız (headless) tarayıcılara 404 döndürür; bu akış gerçek tarayıcıda elle denenmiştir. Test bütün bölümleri iki temada açar, her grafiğin çizildiğini ve metinde NaN/undefined olmadığını, bütün düğme ve kaydırıcıları, inceleme aracının bütün yükleme yollarını, simülatörü, CSV/JSON indirmeyi, mobil görünümde yatay taşma olmadığını ve yazdırma görünümünü denetler.
@@ -84,8 +95,10 @@ js/motor.js           PGN ayrıştırma, kayıp/süre, GBT, anomali skoru, hile 
 js/arac.js            Biçimlendirme, grafik, tablo yardımcıları
 js/bolumler.js        Sonuç bölümlerinin grafik ve tabloları
 js/incele.js          Oyun ve oyuncu inceleme aracı
+js/hesapmodel.js      Gerçek etiketli model: özellikler, LightGBM değerlendirici (eğitimle ortak kod)
+js/model_veri.js      Eğitilmiş model ağaçları ve referans dağılımları
 js/uygulama.js        Gezinme, tema, mobil menü
-vendor/               Chart.js 4.4.1 (MIT lisansı)
+vendor/               Chart.js 4.4.1 (MIT lisansı), chess.js 1.4.0 (BSD-2 lisansı)
 testler/              Birim ve uçtan uca testler
 ```
 

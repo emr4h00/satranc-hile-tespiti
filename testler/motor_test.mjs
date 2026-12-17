@@ -108,6 +108,45 @@ test("sentetik hile (%50, B) beklenenden iyi skoru ve yüzdeliği yükseltir", (
   if (!(a2.yuzdelik.yonlu >= a1.yuzdelik.yonlu)) throw new Error(`yönlü yüzdelik artmadı: ${a1.yuzdelik.yonlu} -> ${a2.yuzdelik.yonlu}`);
 });
 
+
+console.log("\n4) Gerçek etiketle eğitilmiş hesap modeli (hesapmodel.js)");
+{
+  const w = {};
+  for (const f of ["vendor/chess.umd.js", "js/model_veri.js"]) vm.runInNewContext(fs.readFileSync(path.join(KOK, f), "utf8"), { window: w });
+  const HM = require(path.join(KOK, "js/hesapmodel.js"))(w.ChessJS.Chess);
+  const MD = w.HILE_MODELI;
+  const kayitlar = (metin, ad) => Motor.pgnAyristir(metin).map((o) => { const an = Motor.oyunAnaliz(o); const renk = an.bilgi.beyaz === ad ? "beyaz" : an.bilgi.siyah === ad ? "siyah" : null; return renk ? HM.oyunKaydi(o, an, renk) : null; }).filter(Boolean);
+  test("model dosyası yüklü: ağaç sayıları ve referans dağılımı", () => {
+    if (MD.hamle.agac.length < 50 || MD.ust.agac.length < 50) throw new Error("ağaç sayısı az");
+    if (MD.ref.temiz_yuzdelik.length !== 201) throw new Error("yüzdelik tablosu 201 nokta olmalı");
+    for (let i = 1; i < 201; i++) if (MD.ref.temiz_yuzdelik[i] < MD.ref.temiz_yuzdelik[i - 1]) throw new Error("yüzdelik tablosu artan değil");
+  });
+  test("LightGBM düğüm kuralı: eksik değer default_left'e gider, eşitlik sola", () => {
+    const a = { agac: [{ d: [[0, 0.5, (2 << 1) | 1, -1, -2]], y: [1, -1] }] };
+    esit([HM.ham(a, [NaN]), HM.ham(a, [0.5]), HM.ham(a, [0.6])], [1, 1, -1]);
+    const b = { agac: [{ d: [[0, 0.5, 0, -1, -2]], y: [1, -1] }] };   // missing_type None: NaN -> 0
+    esit(HM.ham(b, [NaN]), 1);
+  });
+  test("tek oyunla model 'yetersiz' der (en az 3 oyun, 60 hamle)", () => {
+    const o = Motor.pgnAyristir(ORNEK.tekler[0].pgn)[0];
+    const an = Motor.oyunAnaliz(o);
+    const r = HM.degerlendir(MD, [HM.oyunKaydi(o, an, "beyaz")]);
+    if (r.yeterli) throw new Error("tek oyunda skor üretmemeli");
+  });
+  test("çoklu örnekte olasılık 0–1 aralığında ve tekrarlanabilir", () => {
+    const k = kayitlar(ORNEK.coklu, "Örnek Oyuncu");
+    const r1 = HM.degerlendir(MD, k), r2 = HM.degerlendir(MD, kayitlar(ORNEK.coklu, "Örnek Oyuncu"));
+    if (!r1.yeterli) throw new Error("çoklu örnek yeterli olmalı");
+    if (!(r1.olasilik > 0 && r1.olasilik < 1)) throw new Error("olasılık " + r1.olasilik);
+    esit(r1.olasilik, r2.olasilik);
+  });
+  test("rakiple reyting farkı > 100 olan oyunlar kullanılmaz", () => {
+    const k = kayitlar(ORNEK.coklu, "Örnek Oyuncu");
+    const r = HM.degerlendir(MD, k);
+    esit(r.disarida, k.filter((x) => Math.abs(x.eloFark) > 100).length);
+  });
+}
+
 // 2017-05 verisinin bir parçasıyla: model, eğitildiği veriyle aynı hata düzeyini vermeli
 const PARCA = process.argv[2];
 if (PARCA && fs.existsSync(PARCA)) {

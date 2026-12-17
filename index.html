@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700&family=Merriweather:wght@700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 4 4%27%3E%3Crect width=%274%27 height=%274%27 fill=%27%231e3a8a%27/%3E%3Cpath d=%27M0 0h1v1H0zM2 0h1v1H2zM1 1h1v1H1zM3 1h1v1H3zM0 2h1v1H0zM2 2h1v1H2zM1 3h1v1H1zM3 3h1v1H3z%27 fill=%27%23e3b341%27/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/stil.css?v=5">
+<link rel="stylesheet" href="css/stil.css?v=6">
 <script>
   // Temayı sayfa çizilmeden uygula (yanıp sönmeyi önler)
   try { var t = localStorage.getItem("hile-tema"); if (t === "koyu" || t === "acik") document.documentElement.setAttribute("data-tema", t); } catch (e) {}
@@ -365,6 +365,7 @@ def anonim(ad):
 
   <div id="sonucAlani" hidden>
     <div class="kart sade-ozet" id="sadeOzet"></div>
+    <div class="kart" id="modelKart" hidden></div>
     <div class="kart">
       <div class="kart-bas"><h3>Yüklenen oyunlar</h3><span class="rozet gri" id="oyunSayac"></span></div>
       <div class="tablo-kap"><table class="tablo" id="tOyunlar"></table></div>
@@ -440,10 +441,21 @@ def anonim(ad):
       <p style="color:var(--metin-2)"><span class="rozet mavi">SKA 16.10</span> Yalnız açık lisanslı ve kamuya açık veri kullanıldı, bireylerin mahremiyeti korundu ve otomatik kararların belirli grupları haksız biçimde hedeflemesine karşı ölçülebilir bir denetim (gruplara göre FPR) önerildi.</p></div>
   </div>
 
+  <div class="kart" id="gercek-etiket"><h3>Gerçek etiketle doğrulama ve denetimli model</h3>
+    <p style="color:var(--metin-2);margin-top:0">İlk modeller etiketsiz kuruldu. Sonradan Lichess'in herkese açık hesap bilgisindeki <b>kural ihlali (ToS) işareti</b> gerçek etiket olarak kullanıldı ve inceleme aracına bu etiketle eğitilmiş ikinci bir model eklendi.</p>
+    <div class="izgara izgara-2" style="color:var(--metin-2);font-size:14.5px">
+      <div><b>Veri:</b> Eylül 2026'da oynanmış analizli dereceli oyunlar; 2.080 hesap (331'i ToS işaretli) ve yaklaşık 2 milyon hamle. Ölçüm, modelin hiç görmediği <b>Ekim 2026</b> hesaplarında yapıldı (rastgele havuz, 471 hesap, 81 ToS).</div>
+      <div><b>Model:</b> İki katmanlı LightGBM. Hamle modeli her hamleye pozisyon karmaşıklığı, süre ve kalan saatle birlikte bir puan verir; hesap modeli bu puanları 41 davranış özelliğiyle birleştirir (temiz oyun payı, zaman baskısında kalite düşüşü, süre–hata ilişkisi vb.).</div>
+      <div><b>Sızıntı denetimi:</b> İşaretli hesaplar yalnız birbirleriyle eşleştiği için işaretli rakiple oynanan oyunlar, oyun/hamle sayısı, sonuç ve reyting farkı modelden çıkarıldı. Etiketler karıştırıldığında AUC 0,50'ye düşüyor; her hız × reyting grubunun içinde de ayırıyor.</div>
+      <div><b>Sonuç (Ekim 2026):</b> AUC <b>0,84</b> [0,79–0,90]; eski skor 0,73. Temiz hesapların üst %1'i eşiğinde ToS hesaplarının <b>%48</b>'i yakalanırken temiz hesapların <b>%1,0</b>'ı yanlışlıkla işaretlendi. Gerçek hayattaki düşük hile oranında bu, işaretlenen her 4 hesaptan yaklaşık 1'inin ToS hesabı olması demektir.</div>
+    </div>
+    <p class="grafik-not" style="margin-bottom:0">Ayrıntılı doğrulama raporu ve tekrar üretme betikleri proje teslim dosyasındadır. ToS işareti motor kullanımı dışındaki ihlalleri de kapsar ve Lichess'in yakalayamadığı hileleri içermez; bu nedenle ölçülen değerler gerçek başarımın yaklaşık bir göstergesidir.</p>
+  </div>
+
   <div class="kart"><h3>Sınırlılıklar</h3>
     <div class="izgara izgara-2" style="color:var(--metin-2);font-size:14.5px">
       <div><b>Örneklem:</b> Tek ay (2017-05), ayın ilk 400 MB'ı ve yalnızca motor analizi olan oyunlar (%8,3, Classical ağırlıklı).</div>
-      <div><b>Etiket yokluğu:</b> Sentetik hile basit bir modeldir (motor hamlesi = çok küçük kayıp). ToS işareti kesin hile etiketi değildir.</div>
+      <div><b>Etiketler:</b> 2017 çalışması sentetik hileyle ölçüldü. Sonradan eklenen denetimli model gerçek ToS işaretiyle eğitildi; ancak bu işaret kesin hile etiketi değildir ve yalnız Lichess'te analiz edilmiş oyunlar kullanılabildi.</div>
       <div><b>Motor değerlendirmesi:</b> Lichess sunucu analizinden gelir; derinliği her oyunda aynı değildir. Motorun "en iyi hamlesi" bilinmediği için birebir eşleşme oranı hesaplanamadı.</div>
       <div><b>Zaman farkı:</b> Arayüzde incelenen güncel oyunlar 2017 dağılımlarıyla kıyaslanır; reyting düzeyleri ve oyuncu kitlesi o günden bu yana değişmiştir. 2018'de eklenen Rapid, 2017 kuralıyla Classical sayılır.</div>
       <div><b>Derin öğrenme:</b> GPU kotası nedeniyle küçültülmüş model; tam boy model farklı sonuç verebilir.</div>
@@ -476,12 +488,15 @@ def anonim(ad):
 </div>
 
 <script src="vendor/chart.umd.min.js"></script>
-<script src="js/veri.js?v=5"></script>
-<script src="js/ornekler.js?v=5"></script>
-<script src="js/motor.js?v=5"></script>
-<script src="js/arac.js?v=5"></script>
-<script src="js/bolumler.js?v=5"></script>
-<script src="js/incele.js?v=5"></script>
-<script src="js/uygulama.js?v=5"></script>
+<script src="js/veri.js?v=6"></script>
+<script src="js/ornekler.js?v=6"></script>
+<script src="js/motor.js?v=6"></script>
+<script src="js/arac.js?v=6"></script>
+<script src="js/bolumler.js?v=6"></script>
+<script src="vendor/chess.umd.js?v=6"></script>
+<script src="js/hesapmodel.js?v=6"></script>
+<script src="js/model_veri.js?v=6"></script>
+<script src="js/incele.js?v=6"></script>
+<script src="js/uygulama.js?v=6"></script>
 </body>
 </html>
